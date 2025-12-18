@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>집합 추리 게임 </title>
+<style>
+@font-face {
+  font-family: 'CookieRun';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/CookieRun-Regular.woff') format('woff');
+  font-weight: normal;
+  font-display: swap;
+}
+
+body {
+  font-family: 'CookieRun', sans-serif;
+  text-align: center;
+  padding: 20px;
+  background-color: #d0e9f7;
+  color: #333;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+#clues { margin-top: 20px; padding: 15px; border: 2px dashed #fff; display: inline-block; text-align: left; background-color: #e6f5fc; border-radius: 15px; max-width: 500px; cursor: pointer; }
+input, textarea { width: 180px; margin: 5px; text-align: center; border-radius: 12px; border: 1px solid #ccc; padding: 8px; font-size: 18px; }
+textarea { width: 300px; height: 80px; text-align: left; }
+button { margin-top: 10px; padding: 10px 20px; border-radius: 15px; border: none; background-color: #ffccd9; color: #fff; font-weight: bold; cursor: pointer; font-size: 18px; transition: 0.2s; }
+button:hover { background-color: #ffb3c6; }
+#gameArea { display: none; margin-top: 20px; }
+#resultScreen { display: none; margin-top: 20px; max-width: 700px; margin-left: auto; margin-right: auto; text-align: left; }
+h1 { color: #ff7fae; font-size: 2em; margin-bottom: 15px; }
+h2 { color: #ff7fae; font-size: 1.5em; margin-top: 15px; }
+#suspectList { margin-top: 20px; display: flex; justify-content: center; flex-wrap: wrap; gap: 15px; }
+.suspect { display: flex; align-items: center; justify-content: center; padding: 10px 20px; background-color: #fff; border-radius: 15px; border: 2px solid #ff7fae; font-weight: bold; font-size: 16px; cursor: pointer; transition: 0.2s; }
+.suspect:hover { background-color: #ffccd9; color: #fff; }
+.speech { display: inline-block; margin: 8px; padding: 12px; border-radius: 15px; background-color: #fff; border: 2px solid #ff7fae; font-style: italic; max-width: 300px; font-size: 16px; text-align: left; white-space: pre-wrap; }
+#backgroundStory { margin-bottom: 20px; font-size: 1.2em; background-color: #e0f3fb; padding: 15px; border-radius: 12px; line-height: 1.7; max-width: 700px; margin-left: auto; margin-right: auto; }
+#question { font-size: 1.3em; margin-top: 10px; font-weight: bold; }
+#message { margin-top: 10px; font-weight: bold; font-size: 1.2em; }
+.notePopup { display: none; position: absolute; background-color: #fff; border: 2px solid #ff7fae; padding: 10px; border-radius: 10px; max-width: 250px; z-index: 100; }
+</style>
+</head>
+<body>
+
+<h1>🎨 집합 추리 게임</h1>
+<div id="backgroundStory"></div>
+<button id="startBtn" onclick="startGame()">게임 시작</button>
+<div id="suspectList"></div>
+<div id="speechBubbles"></div>
+
+<div id="gameArea">
+  <p id="question"></p>
+  <div id="answerArea">
+    <input id="answer" placeholder="집합의 원소 (예: 1,2,3)" /> 
+    <button onclick="checkAnswer()">제출</button>
+  </div>
+  <div id="message"></div>
+  <h2>단서 목록 (Click하면 추가 힌트!)</h2>
+  <div id="clues"></div>
+</div>
+
+<div id="notePopup" class="notePopup"></div>
+
+<div id="resultScreen">
+  <h2 id="finalResult"></h2>
+  <div id="caseDetails"></div>
+  <div id="feedbackArea">
+    <h2>감상평 작성</h2>
+    <textarea id="feedbackInput" placeholder="여기에 감상평을 작성하세요."></textarea><br>
+    <button onclick="submitFeedback()">제출</button>
+    <div id="feedbackDisplay"></div>
+  </div>
+</div>
+
+<script>
+document.getElementById("backgroundStory").innerText = `
+사건 배경:
+2025년 11월 22일 일요일, 외딴 산장 스튜디오에서 유명 화가 알렉산더 블레이크(50세, 남)가 조각칼에 목을 찔린 채 사망했습니다. 
+시신은 8시 정각에 발견되었고, 사망 추정 시간은 7시 50분입니다. 스튜디오 문과 창문은 모두 잠겨있는 완벽한 밀실 상태였습니다. 
+발견 시각 직전 10분 사이 범인이 현장에 있었을 가능성이 높습니다.
+`;
+
+const suspects = [
+  { name: "엘리자(알렉산더의 조수이자 모델)", speech: "저는 7시 30분부터 주방에서 아침을 준비했어요. 7시 45분쯤 선생님께서 스튜디오로 들어가는 것을 보았고, 곧바로 문이 잠기는 소리를 들었어요. 그리고 그 후로는 계속 주방에만 있었어요"}, 
+  { name: "마커스(알렉산더의 친구이자 미술품 딜러)", speech: "저는 7시 40분에 스튜디오에 잠시 들러 오늘 떠난다고 작별인사를 했습니다. 그리고 7시 45분에 나와서 곧바로 옆 휴게실로 가서 짐을 챙겼습니다. (목을 만지며)잠시만요, 너무 목이 마르고 덥네요. 물 좀 마시러 가도 될까요?" }, 
+  { name: "소피아(알렉산더의 부인이자 작가)", speech: "7시 30분부터 정원에서 산책했고, 7시 50분 쯤 스튜디오 옆을 지나 방으로 돌아왔어요. 노래를 듣느라 아무런 소리도 듣지 못했고, 그 방은 아마도 7시 45분부터 잠겨있었을 겁니다." } 
+];
+
+const problems = [
+  { question: "A={1,2}, B={2,3}, C={1,3}, A∪(B∩C) = ?", answer: [1,2,3], clue: "단서1: 바닥에 젖은 오렌지색 얼룩 발견" },
+  { question: "A={1,2,3}, B={2,3,4}, C={3,4,5}, (A∩B)∪C = ?", answer: [2,3,4,5], clue: "단서2: 스튜디오 내부 에어컨 28°C" },
+  { question: "A={2,4}, B={1,2,5}, C={2,5}, (A∪B)-C = ?", answer: [1,4], clue: "단서3: 창문 잠금쇠 주변 미세한 자국" },
+  { question: "A={1,3,4}, B={2,3,5}, C={3,4}, (A∩B)∪C = ?", answer: [3,4], clue: "단서4: 누군가의 얼음 발견" },
+  { question: "A={1,5}, B={3,5}, C={2,5}, (A∪B)∩C = ?", answer: [5], clue: "단서5: 마커스의 코트와 셔츠 발견!" }
+];
+
+let clueList = [];
+let currentIndex = 0;
+
+function startGame() {
+  const speechDiv = document.getElementById("speechBubbles");
+  speechDiv.innerHTML = "";
+  suspects.forEach(s => {
+    const span = document.createElement("div");
+    span.className = "speech";
+    span.innerText = `${s.name}: ${s.speech}\n힌트: ${s.clueHint}`;
+    speechDiv.appendChild(span);
+  });
+
+  const suspectDiv = document.getElementById("suspectList");
+  suspectDiv.innerHTML = "";
+  suspects.forEach(s => {
+    const span = document.createElement("div");
+    span.className = "suspect";
+    span.innerText = s.name;
+    span.onclick = () => guessSuspect(s.name);
+    suspectDiv.appendChild(span);
+  });
+
+  document.getElementById("gameArea").style.display = "block";
+  document.getElementById("startBtn").style.display = "none";
+  displayProblem();
+}
+
+function displayProblem() {
+  if(currentIndex >= problems.length){
+    document.getElementById("question").innerText = "모든 문제를 완료했습니다! 이제 단서를 참고해 용의자를 선택하세요.";
+    document.getElementById("answerArea").style.display = "none";
+    return;
+  }
+  const q = problems[currentIndex];
+  document.getElementById("question").innerText = `문제: ${q.question}`;
+}
+
+function checkAnswer() {
+  const q = problems[currentIndex];
+  const userInput = document.getElementById("answer").value.split(",").map(n=>parseInt(n.trim()));
+  const correct = q.answer.sort((a,b)=>a-b);
+  const inputSorted = userInput.sort((a,b)=>a-b);
+  const isCorrect = JSON.stringify(correct) === JSON.stringify(inputSorted);
+
+  if(isCorrect){
+    document.getElementById("message").innerText = "정답입니다! 단서를 받았습니다.";
+    clueList.push(q.clue);
+    updateClues();
+    document.getElementById("answer").value = "";
+    currentIndex++;
+    displayProblem();
+  } else {
+    document.getElementById("message").innerText = "틀렸습니다. 다시 시도하세요!";
+  }
+}
+
+function updateClues() {
+  const cluesDiv = document.getElementById("clues");
+  cluesDiv.innerHTML = "";
+  clueList.forEach((clue,i) => {
+    const p = document.createElement("p");
+    p.innerText = `${i+1}. ${clue}`;
+    p.onclick = (e) => showNotePopup(e, clue);
+    cluesDiv.appendChild(p);
+  });
+}
+
+function showNotePopup(e, clue) {
+  const popup = document.getElementById("notePopup");
+  let analysis = "";
+
+  if(clue.includes("바닥에 젖은 오렌지색 얼룩")) analysis = "화학 분석 결과 일반 사람은 구하기 어려운 미술품 광택제와 매우 낮은 농도의 젤라틴 성분이 검출됨";
+  else if(clue.includes("에어컨 28°C")) analysis = "당시 실외 온도는 5도였음";
+  else if(clue.includes("창문 잠금쇠")) analysis = "외부에서 잠금쇠를 조작한 흔적이 있음";
+  else if(clue.includes("마커스가 소지하고 있는 얼음")) analysis = "식용 얼음과 성분이 다름";
+  else if(clue.includes("마커스의 코트와 셔츠")) analysis = "등 부분에 약간의 땀 얼룩이 있음";
+  else analysis = "추가 관찰이 필요합니다.";
+
+  popup.innerText = analysis;
+  popup.style.display = "block";
+  popup.style.top = e.pageY + 10 + "px";
+  popup.style.left = e.pageX + 10 + "px";
+
+  setTimeout(() => { popup.style.display = "none"; }, 4000);
+}
+
+function guessSuspect(name){
+  if(clueList.length < problems.length){
+    alert("모든 문제를 풀고 단서를 모두 모은 후에 용의자를 선택할 수 있습니다!");
+    return;
+  }
+
+  const finalSuspect = "마커스(알렉산더의 친구이자 미술품 딜러)";
+  document.getElementById("gameArea").style.display = "none";
+  document.getElementById("resultScreen").style.display = "block";
+
+  if(name === finalSuspect){
+    document.getElementById("finalResult").innerText = `🎉 정답! 범인은 ${finalSuspect}입니다!`;
+  } else {
+    document.getElementById("finalResult").innerText = `❌ 틀렸습니다. ${name}는 범인이 아닙니다.`;
+  }
+
+  const caseDetails = `
+<b>사건 결말:</b><br>
+범인: 마커스 (미술품 딜러)<br>
+동기: 위작 폭로에 대한 복수와 절망<br>
+트릭: 흉기인 조각칼을 피해자에게 주어 자살로 위장, 준비해온 광택제 젤라틴 얼음을 올려놓고 난방 온도 28도로 올려 얼음을 녹이며 지문을 지움<br>
+결정적 이유:<br>
+- 일반 사람이 쉽게 구할 수 없는 미술품 광택제가 범행 도구로 사용됨<br>
+- 코트 밑 셔츠의 땀 얼룩으로 급박한 범행 증거 확인
+  `;
+  document.getElementById("caseDetails").innerHTML = caseDetails;
+}
+
+function submitFeedback(){
+  const text = document.getElementById("feedbackInput").value;
+  document.getElementById("feedbackDisplay").innerText = `감상평: ${text}`;
+  document.getElementById("feedbackInput").value = "";
+}
+</script>
+</body>
+</html>
